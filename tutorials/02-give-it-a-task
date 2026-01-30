@@ -1,0 +1,202 @@
+# Tutorial 2: Give It a Task
+
+**Time:** 10 minutes  
+**Goal:** Build a customer support bot that learns from every conversation
+
+---
+
+## The Scenario
+
+You're building a support bot. Customers ask questions like:
+- "How do I reset my password?"
+- "What's your refund policy?"
+- "Where's my order?"
+
+Most questions are variations of the same 10-20 topics. Perfect for a swarm!
+
+---
+
+## Step 1: Define Your LLM with Context
+
+Instead of a generic LLM, give it a job:
+
+```python
+from spl_swarm import SPLSwarm
+from openai import OpenAI  # or your preferred LLM
+
+client = OpenAI(api_key="your-key")
+
+def support_bot(question):
+    """An LLM that acts like a support agent."""
+    
+    system_message = """You are a helpful customer support agent for TechCo.
+    
+    Keep responses short (2-3 sentences max).
+    Be friendly and helpful.
+    
+    Company policies:
+    - 30-day refund policy
+    - Free shipping over $50
+    - Support hours: 9am-5pm EST
+    """
+    
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {"role": "system", "content": system_message},
+            {"role": "user", "content": question}
+        ]
+    )
+    return response.choices[0].message.content
+```
+
+---
+
+## Step 2: Create the Support Swarm
+
+```python
+swarm = SPLSwarm(
+    llm_func=support_bot,
+    persistence_path="support_memory.json",
+    confidence_threshold=0.5  # Lower = more pattern reuse
+)
+
+# Add support agents
+swarm.add_agent("Support-1")
+swarm.add_agent("Support-2")
+swarm.add_agent("Support-3")
+```
+
+---
+
+## Step 3: Process Customer Questions
+
+```python
+questions = [
+    "How do I reset my password?",
+    "What's your refund policy?",
+    "I forgot my password",           # Similar to #1!
+    "Can I get a refund?",            # Similar to #2!
+    "Password help please",           # Similar to #1!
+]
+
+for q in questions:
+    result = swarm.process(q)
+    
+    status = "🧠 LLM" if result["layer"] == 2 else "⚡ CACHED"
+    print(f"{status} | {q}")
+```
+
+---
+
+## Expected Output
+
+```
+🧠 LLM    | How do I reset my password?
+🧠 LLM    | What's your refund policy?
+⚡ CACHED | I forgot my password
+⚡ CACHED | Can I get a refund?
+⚡ CACHED | Password help please
+```
+
+The first 2 questions needed the LLM. The last 3 used cached patterns!
+
+---
+
+## Step 4: Check the Stats
+
+```python
+swarm.report()
+```
+
+Output:
+```
+==================================================
+🐝 SPL SWARM STATUS REPORT
+==================================================
+Agents: 3
+Total requests processed: 5
+Suppression rate (Layer 1): 60.0%
+LLM calls (Layer 2): 2
+
+📚 Shared Memory:
+   Patterns: 2
+   Avg confidence: 0.55
+   Total pattern matches: 3
+==================================================
+```
+
+**60% suppression** means 60% of questions used cached answers. That's 60% cost savings!
+
+---
+
+## Full Working Code
+
+```python
+from spl_swarm import SPLSwarm
+
+# Mock LLM for testing (replace with real one)
+def support_bot(question):
+    q = question.lower()
+    
+    if "password" in q:
+        return "To reset your password: Go to Settings > Security > Reset Password. You'll get an email with a link."
+    elif "refund" in q:
+        return "We offer full refunds within 30 days. Email refunds@techco.com with your order number."
+    elif "shipping" in q:
+        return "Standard shipping is 5-7 days. Free shipping on orders over $50!"
+    else:
+        return f"Thanks for contacting TechCo support! Let me help you with: {question}"
+
+# Create swarm
+swarm = SPLSwarm(
+    llm_func=support_bot,
+    persistence_path="support_memory.json",
+    confidence_threshold=0.5
+)
+
+# Add agents
+swarm.add_agent("Support-1")
+swarm.add_agent("Support-2")
+
+# Simulate customer questions
+questions = [
+    "How do I reset my password?",
+    "What's your refund policy?",
+    "How long does shipping take?",
+    "I forgot my password, help!",      # Should match password pattern
+    "Can I get my money back?",         # Should match refund pattern  
+    "When will my order arrive?",       # Should match shipping pattern
+    "Password reset please",            # Should match password pattern
+]
+
+print("Processing customer questions...\n")
+
+for q in questions:
+    result = swarm.process(q)
+    status = "🧠 LLM" if result["layer"] == 2 else "⚡ CACHED"
+    print(f"{status} | {q}")
+
+print()
+swarm.report()
+```
+
+---
+
+## Key Takeaways
+
+1. **Give your LLM a role** - System prompts make responses consistent
+2. **Similar questions get cached** - "reset password" and "forgot password" match the same pattern
+3. **Stats show your savings** - The suppression rate = your cost reduction
+
+---
+
+## Try This
+
+Add more questions that are variations of the same topics. Watch the suppression rate climb!
+
+---
+
+## Next
+
+👉 [Tutorial 3: Watch It Learn](03-watch-it-learn.md) - See patterns form in real-time
