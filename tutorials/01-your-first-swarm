@@ -1,0 +1,179 @@
+# Tutorial 1: Your First Swarm
+
+**Time:** 5 minutes  
+**Goal:** Create a working swarm with 2 agents
+
+---
+
+## What's a Swarm?
+
+A swarm is just a group of AI agents that share memory. Think of it like a team where everyone shares the same notebook.
+
+- Agent 1 learns something → writes it in the notebook
+- Agent 2 gets a similar question → checks the notebook first
+- Answer already there? Use it! (fast and free)
+- Not there? Ask the AI and add it to the notebook
+
+---
+
+## Step 1: Set Up Your File
+
+Create a new file called `my_first_swarm.py`:
+
+```python
+from spl_swarm import SPLSwarm
+```
+
+---
+
+## Step 2: Connect Your LLM
+
+Pick ONE of these depending on what you use:
+
+### Option A: OpenAI
+
+```python
+from openai import OpenAI
+
+client = OpenAI(api_key="sk-your-key-here")
+
+def ask_llm(prompt):
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": prompt}]
+    )
+    return response.choices[0].message.content
+```
+
+### Option B: Anthropic (Claude)
+
+```python
+import anthropic
+
+client = anthropic.Anthropic(api_key="your-key-here")
+
+def ask_llm(prompt):
+    response = client.messages.create(
+        model="claude-sonnet-4-20250514",
+        max_tokens=1000,
+        messages=[{"role": "user", "content": prompt}]
+    )
+    return response.content[0].text
+```
+
+### Option C: No API Key (for testing)
+
+```python
+def ask_llm(prompt):
+    # Fake LLM for testing - just echoes back
+    return f"I received your message about: {prompt[:50]}"
+```
+
+---
+
+## Step 3: Create the Swarm
+
+```python
+swarm = SPLSwarm(
+    llm_func=ask_llm,
+    persistence_path="my_swarm_memory.json"
+)
+```
+
+That's it! You have a swarm. The `persistence_path` is where it saves what it learns.
+
+---
+
+## Step 4: Add Agents
+
+```python
+swarm.add_agent("Alice")
+swarm.add_agent("Bob")
+```
+
+Now you have 2 agents. They share the same memory automatically.
+
+---
+
+## Step 5: Give It a Task
+
+```python
+result = swarm.process("What is the capital of France?")
+print(result["response"])
+```
+
+---
+
+## Full Code
+
+```python
+from spl_swarm import SPLSwarm
+
+# Use fake LLM for testing (replace with real one later)
+def ask_llm(prompt):
+    return f"The answer to '{prompt[:30]}...' is: [AI response here]"
+
+# Create swarm
+swarm = SPLSwarm(
+    llm_func=ask_llm,
+    persistence_path="my_swarm_memory.json"
+)
+
+# Add agents
+swarm.add_agent("Alice")
+swarm.add_agent("Bob")
+
+# Ask something
+result = swarm.process("What is the capital of France?")
+
+print(f"Response: {result['response']}")
+print(f"Handled by: {result['agent']}")
+print(f"Layer: {result['layer']}")  # 2 = used LLM, 1 = used cached pattern
+```
+
+---
+
+## Run It
+
+```bash
+python my_first_swarm.py
+```
+
+You should see output like:
+```
+🤖 Added Alice to swarm (total: 1 agents)
+🤖 Added Bob to swarm (total: 2 agents)
+Response: The answer to 'What is the capital of Fran...' is: [AI response here]
+Handled by: Alice
+Layer: 2
+```
+
+**Layer 2** means it asked the LLM. That's expected for the first question!
+
+---
+
+## What Just Happened?
+
+1. You created a swarm (shared memory system)
+2. You added 2 agents (Alice and Bob)
+3. Alice handled your question using the LLM
+4. The answer was saved for next time
+
+---
+
+## Try This
+
+Ask the same question again:
+
+```python
+result2 = swarm.process("What is the capital of France?")
+print(f"Layer: {result2['layer']}")
+```
+
+This time it should say **Layer 1** - it used the saved answer instead of calling the LLM!
+
+---
+
+## Next
+
+👉 [Tutorial 2: Give It a Task](02-give-it-a-task.md) - Build something useful
